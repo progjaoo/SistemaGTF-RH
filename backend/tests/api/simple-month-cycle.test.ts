@@ -171,7 +171,7 @@ describe("gestora envia, financeiro devolve, aprova", () => {
 
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(res.body as Buffer);
-    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(["Resumo", "Dia a dia", "Ajustes e contestações"]);
+    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(["Resumo", "Dia a dia", "Ajustes e contestações", "Restaurante (semanas)"]);
     const daily = workbook.getWorksheet("Dia a dia")!;
     let dailySum = 0;
     daily.eachRow((row, index) => {

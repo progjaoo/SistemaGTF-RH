@@ -8,6 +8,7 @@ import { ApiError } from "../../api";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StatusChip } from "../../components/simple/StatusChip";
+import { RestaurantWeeksCard } from "../../components/simple/RestaurantWeeksCard";
 import {
   brDate, brDateTime, brl, CYCLE_LABEL, dayLabel, shiftMonth, simpleApi,
   type ChecklistItem, type CycleStatus, type MarkStatus, type MonthListItem, type MonthSummary
@@ -281,7 +282,16 @@ export function MonthTab({
         </div>
       )}
 
-      <section className="overflow-x-auto rounded-xl border border-line bg-surface">
+      {data?.restaurant && (
+        <RestaurantWeeksCard
+          token={token}
+          restaurant={data.restaurant}
+          canEdit={mode === "manager" && status === "OPEN"}
+          onChanged={() => void load()}
+        />
+      )}
+
+      <section className="relative overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="w-full min-w-[680px] border-collapse text-left">
           <thead>
             <tr className="border-b border-line text-xs uppercase text-muted">

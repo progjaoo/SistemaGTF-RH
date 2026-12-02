@@ -23,6 +23,7 @@ import {
 import { portalLimiter } from "../middleware/rate-limit.js";
 import { roundCurrency } from "../services/calculations.js";
 import { buildMonthWorkbook } from "../services/simple-export.js";
+import { isMonday } from "../services/restaurant-weeks.js";
 import {
   buildChecklist,
   buildMonthReport,
@@ -767,6 +768,52 @@ staff.post("/month/close", requireRole(...MANAGERS), (_req, res) => {
   res.status(410).json({ message: "Use \"Enviar para o financeiro\" (/month/send). O financeiro aprova em /month/approve." });
 });
 
+// --- Restaurante: exceções da alternância (plano 005) -----------------------
+
+staff.get("/restaurant-weeks", requireRole(...READERS), asyncHandler(async (_req, res) => {
+  const rows = await prisma.restaurantWeekOverride.findMany({ orderBy: { weekStart: "desc" }, take: 100 });
+  res.json({
+    overrides: rows.map((row) => ({
+      weekStart: formatDate(row.weekStart),
+      paysRestaurant: row.paysRestaurant,
+      reason: row.reason,
+      createdByName: row.createdByName,
+      createdAt: row.createdAt.toISOString()
+    }))
+  });
+}));
+
+staff.put("/restaurant-weeks/:weekStart", requireRole(...MANAGERS), asyncHandler(async (req, res) => {
+  const actor = (req as AuthenticatedRequest).user;
+  const weekStart = dateSchema.parse(req.params.weekStart);
+  if (!isMonday(weekStart)) return res.status(422).json({ message: "A semana deve começar numa segunda-feira." });
+  const input = z.object({
+    paysRestaurant: z.boolean(),
+    reason: z.string().trim().min(3, "Informe o motivo da exceção.").max(300)
+  }).parse(req.body);
+
+  const row = await prisma.restaurantWeekOverride.upsert({
+    where: { weekStart: parseDate(weekStart) },
+    update: { ...input, createdById: actor.id, createdByName: actor.name, createdAt: new Date() },
+    create: { weekStart: parseDate(weekStart), ...input, createdById: actor.id, createdByName: actor.name }
+  });
+  await prisma.auditLog.create({
+    data: { actorId: actor.id, entity: "RestaurantWeekOverride", entityId: weekStart, action: "SIMPLE_RESTAURANT_WEEK_OVERRIDE", metadata: input }
+  });
+  res.json({ ok: true, weekStart: formatDate(row.weekStart) });
+}));
+
+staff.delete("/restaurant-weeks/:weekStart", requireRole(...MANAGERS), asyncHandler(async (req, res) => {
+  const actor = (req as AuthenticatedRequest).user;
+  const weekStart = dateSchema.parse(req.params.weekStart);
+  const removed = await prisma.restaurantWeekOverride.deleteMany({ where: { weekStart: parseDate(weekStart) } });
+  if (removed.count === 0) return res.status(404).json({ message: "Esta semana não tem exceção." });
+  await prisma.auditLog.create({
+    data: { actorId: actor.id, entity: "RestaurantWeekOverride", entityId: weekStart, action: "SIMPLE_RESTAURANT_WEEK_OVERRIDE_REMOVED" }
+  });
+  res.json({ ok: true });
+}));
+
 // --- Configurações e funcionários ------------------------------------------
 
 staff.get("/settings", requireRole(...READERS), asyncHandler(async (_req, res) => {
@@ -780,11 +827,25 @@ staff.put("/settings", requireRole(...MANAGERS), asyncHandler(async (req, res) =
     pjPrice: z.number().min(0).max(1000),
     basketValue: z.number().min(0).max(100000).nullable(),
     cycleStartDay: z.number().int().min(1).max(28).optional(),
-    closeDueDays: z.number().int().min(0).max(28).optional()
+    closeDueDays: z.number().int().min(0).max(28).optional(),
+    restaurantName: z.string().trim().min(2).max(60).optional(),
+    alternationEnabled: z.boolean().optional(),
+    alternationStartDate: dateSchema.nullable().optional()
+      .refine((value) => !value || isMonday(value), "A primeira semana \"sim\" deve começar numa segunda-feira."),
+    compensationTarget: z.number().min(0).max(1_000_000).nullable().optional()
   }).parse(req.body);
 
+  if (input.alternationEnabled && !input.alternationStartDate && !(await getSettings()).alternationStartDate) {
+    return res.status(422).json({ message: "Informe a segunda-feira da primeira semana paga ao restaurante." });
+  }
+
   const before = await getSettings();
-  await prisma.appSettings.upsert({ where: { id: 1 }, update: input, create: { id: 1, ...input } });
+  const { alternationStartDate, ...rest } = input;
+  const data = {
+    ...rest,
+    ...(alternationStartDate !== undefined ? { alternationStartDate: alternationStartDate ? parseDate(alternationStartDate) : null } : {})
+  };
+  await prisma.appSettings.upsert({ where: { id: 1 }, update: data, create: { id: 1, ...data } });
   await prisma.auditLog.create({
     data: {
       actorId: actor.id,

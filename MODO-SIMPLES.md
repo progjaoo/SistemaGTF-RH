@@ -42,6 +42,12 @@ Substitui o "PEGUEI / NÃO PEGUEI" do grupo de WhatsApp. São três perfis, cada
 - **Aprovar grava uma versão imutável:** snapshot com código de conferência (hash SHA-256). Reabrir (só RH/Admin, com motivo) cria a versão seguinte, e as anteriores continuam disponíveis para baixar.
 - **Planilha com 3 abas:** Resumo (com matrícula e situação), Dia a dia e Ajustes e contestações. Antes de aprovada, o arquivo sai como "PRÉVIA — NÃO APROVADO".
 
+## Pagamento ao restaurante (Cafu Gourmet)
+- Os colaboradores são **descontados todas as semanas**. Com a alternância ligada (**Configurações → Pagamento ao restaurante**), a empresa paga o restaurante só nas semanas **sim**; a semana **não** compensa o 1º mês do contrato.
+- **Semana:** vai de segunda a domingo. Informe a segunda-feira da primeira semana paga; a prévia mostra as próximas semanas.
+- **Fechamento:** mostra, por semana e no total, o descontado, o valor a pagar ao restaurante, a compensação e o acumulado. A planilha ganha a aba **Restaurante (semanas)**, sem nomes.
+- **Exceções:** feriado ou acordo pontual se resolvem com o botão **Inverter** na semana (motivo obrigatório). Meses aprovados não mudam.
+
 ## Regras
 - Só **PEGUEI** é descontado. "Sem resposta" não é descontado.
 - Cada almoço guarda o valor do dia em que foi marcado. Mudar o preço depois não muda o passado.

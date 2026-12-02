@@ -78,6 +78,18 @@ export async function buildMonthWorkbook(report: MonthReport, meta: WorkbookMeta
   summary.addRow([]);
   summary.addRow(["Total CLT", "", "", "", "", "", "", "", report.totals.clt]);
   summary.addRow(["Total PJ", "", "", "", "", "", "", "", report.totals.pj]);
+  const restaurant = report.restaurant; // ausente em versões aprovadas antes do plano 005
+  if (restaurant) {
+    summary.addRow([]);
+    summary.addRow([`Pagamento ao ${restaurant.name}`]).font = { bold: true };
+    summary.addRow(["Total descontado dos colaboradores", "", "", "", "", "", "", "", restaurant.totals.discounted]);
+    summary.addRow([`A pagar ao ${restaurant.name}${restaurant.enabled ? " (semanas sim)" : ""}`, "", "", "", "", "", "", "", restaurant.totals.toRestaurant]).font = { bold: true };
+    if (restaurant.enabled) {
+      summary.addRow(["Compensação do 1º mês (semanas não)", "", "", "", "", "", "", "", restaurant.totals.compensation]);
+      summary.addRow(["Compensação acumulada desde o início", "", "", "", "", "", "", "", restaurant.accumulated]);
+      if (restaurant.remaining !== null) summary.addRow(["Falta compensar", "", "", "", "", "", "", "", restaurant.remaining]);
+    }
+  }
   summary.addRow([]);
   summary.addRow([`Código de conferência: ${code}`]).font = { italic: true };
   [8, 9, 10, 11].forEach((index) => { summary.getColumn(index).numFmt = CURRENCY; });
@@ -138,6 +150,42 @@ export async function buildMonthWorkbook(report: MonthReport, meta: WorkbookMeta
   audit.getColumn(5).width = 36;
   audit.getColumn(6).width = 22;
   audit.getColumn(7).width = 20;
+
+  // --- Aba 4: Restaurante (semanas) — conta da empresa, sem nomes -----------
+  if (restaurant) {
+    const weeksSheet = workbook.addWorksheet("Restaurante (semanas)");
+    weeksSheet.addRow([
+      `${restaurant.name} — ${report.label} · ` + (restaurant.enabled
+        ? `alternância ligada (1ª semana paga: ${brDate(restaurant.startDate ?? "")}). Colaboradores são descontados todas as semanas.`
+        : "alternância desligada: todas as semanas são pagas ao restaurante.")
+    ]).font = { bold: true };
+    header(weeksSheet.addRow(["Semana (seg a dom)", "Dias neste mês", "Pagar ao restaurante?", "Almoços pegos", "Descontado dos colaboradores", "A pagar ao restaurante", "Exceção / motivo"]));
+    for (const week of restaurant.weeks) {
+      weeksSheet.addRow([
+        `${brDate(week.weekStart)} a ${brDate(week.weekEnd)}`,
+        week.from === week.to ? brDate(week.from) : `${brDate(week.from)} a ${brDate(week.to)}`,
+        week.paysRestaurant ? "SIM" : "NÃO",
+        week.meals,
+        week.discounted,
+        week.toRestaurant,
+        week.override ? `${week.override.reason}${week.override.by ? ` (${week.override.by})` : ""}` : ""
+      ]);
+    }
+    weeksSheet.addRow([
+      "TOTAL", "", "", restaurant.weeks.reduce((sum, week) => sum + week.meals, 0),
+      restaurant.totals.discounted, restaurant.totals.toRestaurant, ""
+    ]).font = { bold: true };
+    if (restaurant.enabled) {
+      weeksSheet.addRow(["Compensação do 1º mês neste mês", "", "", "", "", restaurant.totals.compensation, ""]);
+      weeksSheet.addRow(["Compensação acumulada", "", "", "", "", restaurant.accumulated, ""]);
+    }
+    [5, 6].forEach((index) => { weeksSheet.getColumn(index).numFmt = CURRENCY; weeksSheet.getColumn(index).width = 20; });
+    weeksSheet.getColumn(1).width = 26;
+    weeksSheet.getColumn(2).width = 24;
+    weeksSheet.getColumn(3).width = 20;
+    weeksSheet.getColumn(4).width = 14;
+    weeksSheet.getColumn(7).width = 36;
+  }
 
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }

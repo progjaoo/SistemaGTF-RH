@@ -72,7 +72,34 @@ export type Settings = {
   basketValue: number | null;
   cycleStartDay: number;
   closeDueDays: number;
+  restaurantName: string;
+  alternationEnabled: boolean;
+  alternationStartDate: string | null;
+  compensationTarget: number | null;
   updatedAt: string;
+};
+
+export type RestaurantWeek = {
+  weekStart: string;
+  weekEnd: string;
+  from: string;
+  to: string;
+  paysRestaurant: boolean;
+  override: { reason: string; by: string | null } | null;
+  meals: number;
+  discounted: number;
+  toRestaurant: number;
+};
+
+export type RestaurantBlock = {
+  name: string;
+  enabled: boolean;
+  startDate: string | null;
+  weeks: RestaurantWeek[];
+  totals: { discounted: number; toRestaurant: number; compensation: number };
+  accumulated: number;
+  target: number | null;
+  remaining: number | null;
 };
 
 export type MonthRow = {
@@ -108,6 +135,7 @@ export type MonthSummary = {
   rows: MonthRow[];
   totals: { employees: number; taken: number; notTaken: number; noAnswer: number; amount: number; clt: number; pj: number };
   detail: Record<string, Record<string, { status: DayStatus; amount: number; expected: boolean }>>;
+  restaurant?: RestaurantBlock;
   adjustments: Array<{ date: string; employeeId: string; name: string; from: string | null; to: string; reason: string | null; by: string | null; at: string }>;
   disputes: Array<{ date: string; name: string; message: string; status: "OPEN" | "RESOLVED"; response: string | null; resolvedBy: string | null }>;
   cycle: {
@@ -205,6 +233,10 @@ export const simpleApi = {
   resolveDispute: (token: string, id: string, response: string) =>
     call<{ ok: true }>(`/disputes/${id}/resolve`, token, post({ response })),
   month: (token: string, month?: string) => call<MonthSummary>(`/month${month ? `?month=${month}` : ""}`, token),
+  setRestaurantWeek: (token: string, weekStart: string, paysRestaurant: boolean, reason: string) =>
+    call<{ ok: true }>(`/restaurant-weeks/${weekStart}`, token, put({ paysRestaurant, reason })),
+  clearRestaurantWeek: (token: string, weekStart: string) =>
+    call<{ ok: true }>(`/restaurant-weeks/${weekStart}`, token, { method: "DELETE" }),
   months: (token: string) => call<{ months: MonthListItem[] }>("/months", token),
   sendMonth: (token: string, month: string) => call<MonthSummary>("/month/send", token, post({ month })),
   approveMonth: (token: string, month: string) => call<MonthSummary>("/month/approve", token, post({ month })),
@@ -214,7 +246,7 @@ export const simpleApi = {
     call<{ ok: true; done: number }>("/day/mark-batch", token, post({ items, status, reason })),
   confirmContracts: (token: string, ids: string[]) => call<{ ok: true; count: number }>("/employees/confirm-contracts", token, post({ ids })),
   settings: (token: string) => call<{ settings: Settings }>("/settings", token),
-  saveSettings: (token: string, settings: Omit<Settings, "updatedAt">) =>
+  saveSettings: (token: string, settings: Partial<Omit<Settings, "updatedAt">> & Pick<Settings, "cltPrice" | "pjPrice" | "basketValue">) =>
     call<{ settings: Settings }>("/settings", token, put(settings)),
   employees: (token: string) => call<{ employees: SimpleEmployee[] }>("/employees", token),
   createEmployee: (token: string, payload: { name: string; contractType: ContractType; scheduleType: "MON_FRI" | "MON_SUN"; registration?: string | null }) =>

@@ -156,7 +156,7 @@ ol{text-align:left;font-size:13px;padding-left:18px}small{color:#68717c;word-bre
         Mostrar desligados
       </label>
 
-      <section className="overflow-x-auto rounded-xl border border-line bg-surface">
+      <section className="relative overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="w-full min-w-[760px] border-collapse text-left">
           <thead>
             <tr className="border-b border-line text-xs uppercase text-muted">

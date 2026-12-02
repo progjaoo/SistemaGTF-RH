@@ -220,6 +220,15 @@ model AppSettings {
   cycleStartDay Int    @default(1)
   // Prazo para enviar ao financeiro: dias corridos após o fim do ciclo.
   closeDueDays  Int    @default(3)
+  // Pagamento ao restaurante em semanas alternadas (plano 005). Os
+  // colaboradores são descontados toda semana; a empresa paga o restaurante
+  // só nas semanas "sim". A semana "não" compensa o 1º mês do contrato.
+  restaurantName       String   @default("Cafu Gourmet")
+  alternationEnabled   Boolean  @default(false)
+  // Segunda-feira da primeira semana "sim".
+  alternationStartDate DateTime? @db.Date
+  // Valor total a compensar (opcional; só para mostrar quanto falta).
+  compensationTarget   Decimal? @db.Decimal(10, 2)
   updatedAt   DateTime @updatedAt
 }
 
@@ -291,4 +300,14 @@ model MonthCycleVersion {
   reopenReason   String?    @db.VarChar(500)
 
   @@unique([month, version])
+}
+
+// Exceção pontual da alternância: inverte uma semana (feriado, acordo).
+model RestaurantWeekOverride {
+  weekStart      DateTime @id @db.Date // segunda-feira
+  paysRestaurant Boolean
+  reason         String   @db.VarChar(300)
+  createdById    String?  @db.Uuid
+  createdByName  String?
+  createdAt      DateTime @default(now())
 }

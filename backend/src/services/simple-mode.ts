@@ -13,6 +13,7 @@ import { formatDate, isExpectedWorkday, parseDate } from "../lib/dates.js";
 import { prisma } from "../lib/prisma.js";
 import { roundCurrency } from "./calculations.js";
 import { formatDateKeyInSaoPaulo } from "./date-rules.js";
+import { buildRestaurantWeeks, paysRestaurant, weekStartOf, type AlternationConfig, type WeekOverride } from "./restaurant-weeks.js";
 
 export const MONTH_NAMES = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -60,6 +61,10 @@ export async function getSettings() {
     basketValue: settings.basketValue === null ? null : Number(settings.basketValue),
     cycleStartDay: settings.cycleStartDay,
     closeDueDays: settings.closeDueDays,
+    restaurantName: settings.restaurantName,
+    alternationEnabled: settings.alternationEnabled,
+    alternationStartDate: settings.alternationStartDate ? formatDate(settings.alternationStartDate) : null,
+    compensationTarget: settings.compensationTarget === null ? null : Number(settings.compensationTarget),
     updatedAt: settings.updatedAt.toISOString()
   };
 }
@@ -370,6 +375,10 @@ export async function buildMonthReport(month: string) {
     { employees: 0, taken: 0, notTaken: 0, noAnswer: 0, amount: 0, clt: 0, pj: 0 }
   );
 
+  const restaurant = await buildRestaurantBlock(
+    formatDate(startDate), formatDate(endDate), records, employees, settings
+  );
+
   return {
     month,
     label: monthLabel(month, settings.cycleStartDay),
@@ -387,6 +396,7 @@ export async function buildMonthReport(month: string) {
     totals,
     detail,
     adjustments,
+    restaurant,
     disputes: disputes.map((dispute): DisputeItem => ({
       date: formatDate(dispute.date),
       name: dispute.employee.name,
@@ -450,4 +460,67 @@ export function buildChecklist(report: MonthReport) {
   if (priceChanged.length) warnings.push({ code: "PRICE_CHANGED", label: "Valor do almoço mudou durante o mês", people: priceChanged });
 
   return { ok: blockers.length === 0, blockers, warnings };
+}
+
+// ---------------------------------------------------------------------------
+// Pagamento ao restaurante (plano 005)
+// ---------------------------------------------------------------------------
+
+export async function loadWeekOverrides() {
+  const rows = await prisma.restaurantWeekOverride.findMany();
+  return new Map<string, WeekOverride>(rows.map((row) => [
+    formatDate(row.weekStart),
+    { paysRestaurant: row.paysRestaurant, reason: row.reason, createdByName: row.createdByName }
+  ]));
+}
+
+async function buildRestaurantBlock(
+  cycleStart: string,
+  cycleEnd: string,
+  records: Array<Pick<MealRecord, "employeeId" | "date" | "confirmationStatus" | "quantity" | "unitPrice">>,
+  employees: Employee[],
+  settings: SimpleSettings
+) {
+  const config: AlternationConfig = { enabled: settings.alternationEnabled, startDate: settings.alternationStartDate };
+  const overrides = await loadWeekOverrides();
+  const contract = new Map(employees.map((employee) => [employee.id, employee.contractType]));
+  const fallback = (employeeId: string) => priceFor(contract.get(employeeId) ?? ContractType.CLT, settings);
+
+  const daily = new Map<string, { meals: number; amount: number }>();
+  for (const record of records) {
+    const amount = recordAmount(record, fallback(record.employeeId));
+    if (amount <= 0) continue;
+    const key = formatDate(record.date);
+    const current = daily.get(key) ?? { meals: 0, amount: 0 };
+    daily.set(key, { meals: current.meals + record.quantity, amount: roundCurrency(current.amount + amount) });
+  }
+  const { weeks, totals } = buildRestaurantWeeks(cycleStart, cycleEnd, daily, config, overrides);
+
+  // Acumulado da compensação desde o início da alternância até o fim deste mês.
+  let accumulated = 0;
+  if (config.enabled && config.startDate && config.startDate <= cycleEnd) {
+    const history = await prisma.mealRecord.findMany({
+      where: {
+        confirmationStatus: "PEGUEI",
+        quantity: { gt: 0 },
+        date: { gte: parseDate(config.startDate), lte: parseDate(cycleEnd) }
+      },
+      select: { employeeId: true, date: true, confirmationStatus: true, quantity: true, unitPrice: true }
+    });
+    for (const record of history) {
+      if (paysRestaurant(weekStartOf(formatDate(record.date)), config, overrides)) continue;
+      accumulated = roundCurrency(accumulated + recordAmount(record, fallback(record.employeeId)));
+    }
+  }
+
+  return {
+    name: settings.restaurantName,
+    enabled: config.enabled,
+    startDate: config.startDate,
+    weeks,
+    totals,
+    accumulated,
+    target: settings.compensationTarget,
+    remaining: settings.compensationTarget === null ? null : roundCurrency(Math.max(0, settings.compensationTarget - accumulated))
+  };
 }
