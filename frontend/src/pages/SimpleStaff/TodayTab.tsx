@@ -1,10 +1,11 @@
 // Gestora: conferência do dia em três grupos. Ela só precisa agir em "Sem resposta".
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardList, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StatusChip } from "../../components/simple/StatusChip";
+import { RestaurantReportDialog } from "../../components/simple/RestaurantReportDialog";
 import { brl, dayLabel, shiftDay, simpleApi, type DayStatus, type DayView, type MarkStatus } from "../../simpleApi";
 
 const QUICK_REASONS = ["Avisou pessoalmente", "Avisou no WhatsApp", "Conferido com o restaurante", "Marcou errado"];
@@ -25,6 +26,7 @@ export function TodayTab({
   const [editing, setEditing] = useState<{ row: Row; status: MarkStatus } | null>(null);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -86,9 +88,14 @@ export function TodayTab({
           <Button variant="outline" size="icon" aria-label="Próximo dia" disabled={date >= today} onClick={() => setDate(shiftDay(date, 1))}><ChevronRight /></Button>
           {date !== today && <Button variant="ghost" size="sm" onClick={() => setDate(today)}>Voltar para hoje</Button>}
         </div>
-        <Button variant="outline" size="sm" onClick={() => load()} disabled={loading}>
-          <RefreshCw size={15} className={loading ? "animate-spin" : ""} /> Atualizar
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => setReportOpen(true)} disabled={!data || data.isFuture}>
+            <ClipboardList size={15} /> Lista do restaurante
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => load()} disabled={loading}>
+            <RefreshCw size={15} className={loading ? "animate-spin" : ""} /> Atualizar
+          </Button>
+        </div>
       </div>
 
       {data && data.openDisputes > 0 && (
@@ -146,6 +153,17 @@ export function TodayTab({
       />
       <Group title="Pegaram" rows={groups.PEGUEI} locked={locked} onEdit={(row, status) => { setReason(""); setEditing({ row, status }); }} />
       <Group title="Não pegaram" rows={groups.NAO_PEGUEI} locked={locked} onEdit={(row, status) => { setReason(""); setEditing({ row, status }); }} />
+
+      {data && (
+        <RestaurantReportDialog
+          open={reportOpen}
+          onOpenChange={setReportOpen}
+          date={data.date}
+          names={groups.PEGUEI.map((row) => row.name)}
+          noAnswer={groups.SEM_RESPOSTA.length}
+          isToday={data.date === today}
+        />
+      )}
 
       <Dialog open={editing !== null} onOpenChange={(open) => { if (!open) setEditing(null); }}>
         <DialogContent>
