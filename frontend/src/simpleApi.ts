@@ -219,6 +219,10 @@ const put = (body: unknown): RequestInit => ({ method: "PUT", body: JSON.stringi
 export const simpleApi = {
   // Colaborador
   me: (token: string, month?: string) => call<MyMonth>(`/me${month ? `?month=${month}` : ""}`, token),
+  pushTest: (token: string) =>
+    call<{ devices: number; sent: number; removed: number; failed: Array<{ service: string; statusCode: number | null; message: string }> }>("/me/push-test", token, post({})),
+  pushStatus: (token: string) =>
+    call<{ configured: boolean; subscriptions: number; people: number; runs: Array<Record<string, unknown> & { at: string }> }>("/push-status", token),
   mark: (token: string, date: string, status: MarkStatus, note?: string) =>
     call<{ ok: true }>("/me/mark", token, post({ date, status, note })),
   dispute: (token: string, date: string, message: string) =>

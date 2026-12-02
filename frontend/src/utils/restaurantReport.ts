@@ -1,5 +1,5 @@
-// Lista do restaurante: quem pegou o almoço no dia, para colar no grupo de
-// WhatsApp. Só nomes e quantidade — nunca valores, tipo de contrato ou saldo.
+// Lista do restaurante para colar no grupo de WhatsApp: quem pegou e quem
+// não pegou no dia. Só nomes e quantidade — nunca valores, contrato ou saldo.
 
 const WEEKDAYS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
 
@@ -9,17 +9,24 @@ export function fullDayLabel(dateKey: string) {
   return `${weekday}, ${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
 }
 
-export function buildRestaurantReport(dateKey: string, names: string[]) {
-  const sorted = [...new Set(names.map((name) => name.trim()).filter(Boolean))]
+function sortNames(names: string[]) {
+  return [...new Set(names.map((name) => name.trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "pt-BR", { sensitivity: "base" }));
+}
+
+export function buildRestaurantReport(dateKey: string, names: string[], notTakenNames: string[] = []) {
+  const taken = sortNames(names);
+  const notTaken = sortNames(notTakenNames).filter((name) => !taken.includes(name));
 
   const lines = [
     `*Almoços de ${fullDayLabel(dateKey)}* 🍽️`,
-    sorted.length === 1 ? "1 pessoa pegou o almoço:" : `${sorted.length} pessoas pegaram o almoço:`,
     "",
-    ...sorted.map((name, index) => `${index + 1}. ${name}`)
+    `✅ *Pegaram (${taken.length})*`,
+    ...(taken.length ? taken.map((name, index) => `${index + 1}. ${name}`) : ["Ninguém marcou que pegou o almoço neste dia."])
   ];
-  if (sorted.length === 0) lines.push("Ninguém marcou que pegou o almoço neste dia.");
+  if (notTaken.length) {
+    lines.push("", `❌ *Não pegaram (${notTaken.length})*`, ...notTaken.map((name, index) => `${index + 1}. ${name}`));
+  }
   lines.push("", "_Lista do Controle de Almoços – Grupo GTF_");
   return lines.join("\n");
 }

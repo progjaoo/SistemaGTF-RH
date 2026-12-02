@@ -24,6 +24,7 @@ import { portalLimiter } from "../middleware/rate-limit.js";
 import { roundCurrency } from "../services/calculations.js";
 import { buildMonthWorkbook } from "../services/simple-export.js";
 import { isMonday } from "../services/restaurant-weeks.js";
+import { pushConfigured, sendToSubscriptions } from "../services/push.js";
 import {
   buildChecklist,
   buildMonthReport,
@@ -260,6 +261,33 @@ simpleRouter.post("/me/disputes", portalLimiter, authenticatePortal, asyncHandle
   }
 
   res.status(201).json({ dispute: { id: dispute.id, status: dispute.status } });
+}));
+
+// Teste de notificação: o colaborador confirma na hora que o lembrete chega
+// neste aparelho. Limite de 1 teste a cada 20 segundos.
+simpleRouter.post("/me/push-test", portalLimiter, authenticatePortal, asyncHandler(async (req, res) => {
+  const { id, name } = (req as PortalRequest).portalEmployee;
+  if (!pushConfigured()) return res.status(503).json({ message: "Lembretes ainda não configurados no servidor. Avise o RH." });
+
+  const recent = await prisma.auditLog.findFirst({
+    where: { entity: "Push", action: "PUSH_TEST", entityId: id, createdAt: { gte: new Date(Date.now() - 20_000) } }
+  });
+  if (recent) return res.status(429).json({ message: "Aguarde alguns segundos para testar de novo." });
+
+  const subs = await prisma.pushSubscription.findMany({ where: { employeeId: id } });
+  if (subs.length === 0) {
+    return res.status(404).json({ message: "Nenhum aparelho com lembrete ativo. Toque em \"Me lembrar às 14:30\" primeiro." });
+  }
+  const outcome = await sendToSubscriptions(subs, {
+    title: "Teste de lembrete ✅",
+    body: `Tudo certo, ${name.split(" ")[0]}! Os lembretes do almoço vão chegar neste aparelho.`,
+    url: "/colaborador/",
+    tag: `teste-${Date.now()}`
+  });
+  await prisma.auditLog.create({
+    data: { entity: "Push", action: "PUSH_TEST", entityId: id, metadata: { devices: subs.length, ...outcome } as never }
+  });
+  res.json({ devices: subs.length, ...outcome });
 }));
 
 // ---------------------------------------------------------------------------
@@ -767,6 +795,21 @@ staff.post("/month/reopen", requireRole(Role.RH, Role.ADMIN), asyncHandler(async
 staff.post("/month/close", requireRole(...MANAGERS), (_req, res) => {
   res.status(410).json({ message: "Use \"Enviar para o financeiro\" (/month/send). O financeiro aprova em /month/approve." });
 });
+
+// --- Lembretes: situação para a gestora ------------------------------------
+
+staff.get("/push-status", requireRole(...MANAGERS), asyncHandler(async (_req, res) => {
+  const [subs, runs] = await Promise.all([
+    prisma.pushSubscription.findMany({ select: { employeeId: true, endpoint: true } }),
+    prisma.auditLog.findMany({ where: { action: "PUSH_REMINDER_RUN" }, orderBy: { createdAt: "desc" }, take: 7 })
+  ]);
+  res.json({
+    configured: pushConfigured(),
+    subscriptions: subs.length,
+    people: new Set(subs.map((sub) => sub.employeeId)).size,
+    runs: runs.map((run) => ({ at: run.createdAt.toISOString(), ...(run.metadata as Record<string, unknown>) }))
+  });
+}));
 
 // --- Restaurante: exceções da alternância (plano 005) -----------------------
 

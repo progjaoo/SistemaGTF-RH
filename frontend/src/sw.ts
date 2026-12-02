@@ -24,7 +24,14 @@ registerRoute(
 );
 
 self.addEventListener("push", (event) => {
-  const data = event.data?.json() ?? {};
+  // Nunca falhar aqui: no iPhone, um push recebido sem notificação exibida
+  // faz o sistema cancelar a inscrição. Mensagem ilegível vira o texto padrão.
+  let data: { title?: string; body?: string; tag?: string; url?: string } = {};
+  try {
+    data = event.data?.json() ?? {};
+  } catch {
+    data = { body: event.data?.text() || undefined };
+  }
   event.waitUntil(
     self.registration.showNotification(data.title ?? "Hora do almoço 🍽️", {
       body: data.body ?? "Marque se você pegou ou não pegou o almoço de hoje.",

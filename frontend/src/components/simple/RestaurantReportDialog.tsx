@@ -7,16 +7,17 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { buildRestaurantReport, fullDayLabel, whatsappShareUrl } from "../../utils/restaurantReport";
 
 export function RestaurantReportDialog({
-  open, onOpenChange, date, names, noAnswer, isToday
+  open, onOpenChange, date, names, notTakenNames, noAnswer, isToday
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   date: string;
   names: string[];
+  notTakenNames: string[];
   noAnswer: number;
   isToday: boolean;
 }) {
-  const text = useMemo(() => buildRestaurantReport(date, names), [date, names]);
+  const text = useMemo(() => buildRestaurantReport(date, names, notTakenNames), [date, names, notTakenNames]);
   const [copied, setCopied] = useState(false);
   const canShare = typeof navigator !== "undefined" && "share" in navigator && navigator.maxTouchPoints > 0;
 
@@ -45,7 +46,7 @@ export function RestaurantReportDialog({
         <DialogHeader>
           <DialogTitle>Lista para o restaurante</DialogTitle>
           <DialogDescription>
-            Quem pegou o almoço em {fullDayLabel(date)}. A lista mostra só os nomes, sem valores.
+            Quem pegou e quem não pegou o almoço em {fullDayLabel(date)}. Só nomes, sem valores.
           </DialogDescription>
         </DialogHeader>
 

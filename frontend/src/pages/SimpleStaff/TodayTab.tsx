@@ -160,6 +160,7 @@ export function TodayTab({
           onOpenChange={setReportOpen}
           date={data.date}
           names={groups.PEGUEI.map((row) => row.name)}
+          notTakenNames={groups.NAO_PEGUEI.map((row) => row.name)}
           noAnswer={groups.SEM_RESPOSTA.length}
           isToday={data.date === today}
         />

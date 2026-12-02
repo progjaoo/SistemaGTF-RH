@@ -131,3 +131,46 @@ describe("sendLunchReminders (modo simples)", () => {
     await prisma.monthCycle.update({ where: { month: monthOf(today, cycleStartDay) }, data: { status: "OPEN" } });
   });
 });
+
+describe("robustez do lembrete", () => {
+  it("cada execução fica registrada no banco (os logs da Vercel expiram)", async () => {
+    await sendLunchReminders(todayKey());
+    const run = await prisma.auditLog.findFirst({ where: { action: "PUSH_REMINDER_RUN" }, orderBy: { createdAt: "desc" } });
+    expect(run).not.toBeNull();
+    expect(run!.metadata).toMatchObject({ date: todayKey() });
+  });
+
+  it("envia com prioridade alta e validade de 4h", async () => {
+    sendNotificationMock.mockClear();
+    const res = await request(app).post("/api/simples/me/push-test").set("Authorization", `Bearer ${portalToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.sent).toBe(1);
+    expect(sendNotificationMock.mock.calls[0][2]).toEqual({ TTL: 14400, urgency: "high" });
+  });
+
+  it("teste de notificação tem limite de frequência", async () => {
+    const res = await request(app).post("/api/simples/me/push-test").set("Authorization", `Bearer ${portalToken}`);
+    expect(res.status).toBe(429);
+  });
+
+  it("sem aparelho inscrito, o teste orienta a ativar primeiro", async () => {
+    const res = await request(app).post("/api/simples/me/push-test").set("Authorization", `Bearer ${otherToken}`);
+    expect(res.status).toBe(404);
+  });
+
+  it("inscrição morta (410) é removida e contada", async () => {
+    await prisma.auditLog.deleteMany({ where: { action: "PUSH_TEST" } });
+    sendNotificationMock.mockRejectedValueOnce(Object.assign(new Error("gone"), { statusCode: 410 }));
+    const res = await request(app).post("/api/simples/me/push-test").set("Authorization", `Bearer ${portalToken}`);
+    expect(res.body).toMatchObject({ sent: 0, removed: 1 });
+    expect(await prisma.pushSubscription.count({ where: { employeeId } })).toBe(0);
+  });
+
+  it("gestão vê a situação dos lembretes; colaborador não", async () => {
+    const res = await request(app).get("/api/simples/push-status").set("Authorization", `Bearer ${rhToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.configured).toBe(true);
+    expect(res.body.runs.length).toBeGreaterThan(0);
+    expect((await request(app).get("/api/simples/push-status").set("Authorization", `Bearer ${portalToken}`)).status).toBe(401);
+  });
+});

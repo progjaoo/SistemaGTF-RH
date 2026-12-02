@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { simpleApi } from "../../simpleApi";
+import { PushStatusPanel } from "../../components/simple/PushStatusPanel";
 
 function toInput(value: number | null) {
   return value === null ? "" : value.toFixed(2).replace(".", ",");
@@ -79,6 +80,7 @@ export function SettingsTab({ token }: { token: string }) {
   }
 
   return (
+    <div className="grid min-w-0 gap-4">
     <form onSubmit={save} className="grid min-w-0 max-w-[520px] gap-4 rounded-xl border border-line bg-surface p-5">
       <Money label="Desconto por almoço — CLT" value={clt} onChange={setClt} />
       <Money label="Desconto por almoço — PJ" value={pj} onChange={setPj} />
@@ -173,6 +175,8 @@ export function SettingsTab({ token }: { token: string }) {
       <p className="text-sm text-muted">Mudar um valor não altera dias já marcados: cada almoço guarda o valor do dia em que foi marcado.</p>
       <div><Button type="submit" disabled={saving}>{saving ? "Salvando…" : "Salvar"}</Button></div>
     </form>
+    <PushStatusPanel token={token} />
+    </div>
   );
 }
 
