@@ -1,7 +1,7 @@
 # Build do frontend + Nginx servindo o dist (uso local via docker-compose.local.yml).
 # ATENÇÃO: este Dockerfile é só para conferência local. Produção continua via
 # build Vite + Nginx da VPS (docs/DEPLOY-VPS.md) — não usar esta imagem lá.
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 
 WORKDIR /app
 

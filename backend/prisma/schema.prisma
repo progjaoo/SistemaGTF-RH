@@ -21,18 +21,33 @@ model User {
   closedDays     DayClose[]      @relation("DayClosedBy")
   createdPrices  MealPrice[]     @relation("PriceCreatedBy")
   auditLogs      AuditLog[]      @relation("AuditActor")
+  managerEdits   MealRecord[]    @relation("ManagerEditedBy")
+  resolvedDisputes MealDispute[] @relation("DisputeResolvedBy")
 }
 
 enum Role {
   RH
   GESTORA
   ADMIN
+  FINANCEIRO
+}
+
+// Modo simples: o tipo de contrato define o valor descontado por almoço
+// (ver AppSettings.cltPrice / pjPrice).
+enum ContractType {
+  CLT
+  PJ
 }
 
 model Employee {
   id              String         @id @default(uuid()) @db.Uuid
   name            String
   status          EmployeeStatus @default(ACTIVE)
+  contractType    ContractType   @default(CLT)
+  // Tipo de contrato conferido pela gestora (exigido para enviar o mês).
+  contractConfirmedAt DateTime?
+  // Matrícula para o financeiro cruzar com a folha (opcional, sem CPF).
+  registration    String?        @db.VarChar(30)
   scheduleType    ScheduleType   @default(MON_FRI)
   // Dias da semana esperados (0=dom..6=sáb, CSV ex: "1,2,3,4,5,6").
   // Null = segue o scheduleType. Usado só quando faz sentido (CUSTOM).
@@ -55,6 +70,7 @@ model Employee {
   mealRecords     MealRecord[]
   priceOverrides  MealPrice[]
   pushSubscriptions PushSubscription[]
+  disputes        MealDispute[]
 
   @@index([status])
   @@index([name])
@@ -114,6 +130,15 @@ model MealRecord {
   // portal (self check-in) — não há usuário RH/gestora responsável.
   registeredById     String?             @db.Uuid
   registeredBy       User?               @relation("RegisteredBy", fields: [registeredById], references: [id])
+  // Modo simples: valor congelado no momento da marcação PEGUEI (CLT/PJ).
+  // Mudar o preço depois não altera o que já foi lançado.
+  unitPrice          Decimal?            @db.Decimal(10, 2)
+  // Correção feita pela gestora: sempre com motivo, visível ao colaborador.
+  managerEditedAt    DateTime?
+  managerEditedById  String?             @db.Uuid
+  managerEditedBy    User?               @relation("ManagerEditedBy", fields: [managerEditedById], references: [id])
+  managerEditReason  String?             @db.VarChar(300)
+  previousStatus     ConfirmationStatus?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 
@@ -182,4 +207,88 @@ model PushSubscription {
   createdAt  DateTime @default(now())
 
   @@index([employeeId])
+}
+
+// Configuração única do modo simples (linha id=1).
+model AppSettings {
+  id          Int      @id @default(1)
+  cltPrice    Decimal  @default(8.50) @db.Decimal(10, 2)
+  pjPrice     Decimal  @default(12.50) @db.Decimal(10, 2)
+  // Valor da cesta básica. Null = não informado (o saldo não é exibido).
+  basketValue Decimal? @db.Decimal(10, 2)
+  // Dia em que o ciclo mensal começa (1 = mês do calendário; 6 = 06 a 05).
+  cycleStartDay Int    @default(1)
+  // Prazo para enviar ao financeiro: dias corridos após o fim do ciclo.
+  closeDueDays  Int    @default(3)
+  updatedAt   DateTime @updatedAt
+}
+
+enum DisputeStatus {
+  OPEN
+  RESOLVED
+}
+
+// "Isso está errado": contestação aberta pelo colaborador sobre um dia.
+model MealDispute {
+  id           String        @id @default(uuid()) @db.Uuid
+  employeeId   String        @db.Uuid
+  employee     Employee      @relation(fields: [employeeId], references: [id])
+  date         DateTime      @db.Date
+  message      String        @db.VarChar(500)
+  status       DisputeStatus @default(OPEN)
+  response     String?       @db.VarChar(500)
+  resolvedAt   DateTime?
+  resolvedById String?       @db.Uuid
+  resolvedBy   User?         @relation("DisputeResolvedBy", fields: [resolvedById], references: [id])
+  createdAt    DateTime      @default(now())
+
+  @@index([status])
+  @@index([employeeId, date])
+}
+
+// Ciclo do mês do modo simples: Aberto -> Em conferência -> Fechado.
+// A gestora envia, o financeiro aprova (ou devolve). Reabrir cria nova versão.
+enum CycleStatus {
+  OPEN
+  REVIEW
+  CLOSED
+}
+
+model MonthCycle {
+  month        String              @id @db.VarChar(7) // "AAAA-MM"
+  status       CycleStatus         @default(OPEN)
+  version      Int                 @default(1)
+  openedAt     DateTime            @default(now())
+  sentAt       DateTime?
+  sentById     String?             @db.Uuid
+  sentByName   String?
+  returnedAt   DateTime?
+  returnedByName String?
+  returnNote   String?             @db.VarChar(1000)
+  updatedAt    DateTime            @updatedAt
+  versions     MonthCycleVersion[]
+
+  @@index([status])
+}
+
+// Cada versão aprovada fica guardada para sempre (planilha reproduzível).
+model MonthCycleVersion {
+  id             String     @id @default(uuid()) @db.Uuid
+  month          String     @db.VarChar(7)
+  cycle          MonthCycle @relation(fields: [month], references: [month])
+  version        Int
+  snapshot       Json
+  snapshotHash   String     @db.VarChar(64)
+  sentById       String?    @db.Uuid
+  sentByName     String?
+  sentAt         DateTime?
+  approvedById   String?    @db.Uuid
+  approvedByName String?
+  approvedAt     DateTime   @default(now())
+  selfApproved   Boolean    @default(false)
+  reopenedAt     DateTime?
+  reopenedByName String?
+  reopenReason   String?    @db.VarChar(500)
+
+  @@unique([month, version])
 }

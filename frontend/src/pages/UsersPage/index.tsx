@@ -50,6 +50,7 @@ export default function UsersPage({
               <option value="RH">RH</option>
               <option value="GESTORA">Gestora</option>
               <option value="ADMIN">Admin</option>
+              <option value="FINANCEIRO">Financeiro</option>
             </select>
           </Field>
           <CheckboxLabel>
@@ -82,7 +83,7 @@ export default function UsersPage({
               <tr key={user.id}>
                 <td>{user.name}</td>
                 <td>{user.email}</td>
-                <td>{user.role === "RH" ? "RH" : user.role === "ADMIN" ? "Admin" : "Gestora"}</td>
+                <td>{user.role === "RH" ? "RH" : user.role === "ADMIN" ? "Admin" : user.role === "FINANCEIRO" ? "Financeiro" : "Gestora"}</td>
                 <td><Badge variant={user.active ? "good" : "muted"}>{user.active ? "Ativo" : "Inativo"}</Badge></td>
                 <td><Button type="button" onClick={() => startEdit(user)}>Editar</Button></td>
               </tr>

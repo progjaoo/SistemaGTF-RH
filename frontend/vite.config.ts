@@ -14,10 +14,17 @@ export default defineConfig({
       strategies: "injectManifest",
       srcDir: "src",
       filename: "sw.ts",
-      registerType: "prompt",
+      // Atualiza sozinho a cada deploy (plano 004, D5).
+      registerType: "autoUpdate",
       manifest: {
+        id: `${basePath}colaborador/`,
         name: "GTF - Controle de Almoços",
         short_name: "GTF Almoço",
+        description: "Marque se pegou o almoço e acompanhe o desconto do mês.",
+        lang: "pt-BR",
+        dir: "ltr",
+        orientation: "portrait",
+        categories: ["business", "productivity"],
         start_url: `${basePath}colaborador/`,
         scope: `${basePath}colaborador/`,
         display: "standalone",
@@ -26,7 +33,8 @@ export default defineConfig({
         icons: [
           { src: "pwa-192.png", sizes: "192x192", type: "image/png" },
           { src: "pwa-512.png", sizes: "512x512", type: "image/png" },
-          { src: "maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
+          { src: "maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: "apple-touch-icon-180.png", sizes: "180x180", type: "image/png" }
         ]
       },
       workbox: {

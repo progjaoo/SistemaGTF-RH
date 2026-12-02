@@ -42,7 +42,7 @@ execSync("npx prisma migrate deploy", {
 const clean = new PrismaClient({ datasources: { db: { url } } });
 try {
   await clean.$executeRawUnsafe(
-    'TRUNCATE "AuditLog", "MealRecord", "MealPrice", "BillingPeriod", "Employee", "User" CASCADE'
+    'TRUNCATE "AuditLog", "MealDispute", "MonthCycleVersion", "MonthCycle", "AppSettings", "MealRecord", "MealPrice", "BillingPeriod", "Employee", "User" CASCADE'
   );
 } finally {
   await clean.$disconnect();

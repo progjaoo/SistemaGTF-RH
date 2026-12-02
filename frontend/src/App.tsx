@@ -23,6 +23,8 @@ import type { NavigationTab, Tab } from "./navigation";
 import EmployeesPage from "./pages/EmployeesPage";
 import LoginPage from "./pages/LoginPage";
 import EmployeePortalPage from "./pages/EmployeePortalPage";
+import SimplePortalPage from "./pages/SimplePortalPage";
+import SimpleStaffApp from "./pages/SimpleStaff";
 import PeriodsPage from "./pages/PeriodsPage";
 import PricesPage from "./pages/PricesPage";
 import RecordsPage from "./pages/RecordsPage";
@@ -33,8 +35,89 @@ import { dateKeyInSaoPaulo, dateRange, fullDate } from "./utils/date";
 
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 
+const MODE_KEY = "gtf-modo";
+
+function readMode(): "simples" | "completo" {
+  try {
+    return localStorage.getItem(MODE_KEY) === "completo" ? "completo" : "simples";
+  } catch {
+    return "simples";
+  }
+}
+
+function saveMode(mode: "simples" | "completo") {
+  try {
+    localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    /* sem armazenamento: vale só nesta visita */
+  }
+}
+
+// Modo simples é o padrão para todos. RH/Admin podem abrir as telas
+// completas (sistema antigo) pelo botão "Modo completo".
 export default function App() {
   const { session, handleLogin, handleLogout } = useSession();
+  const [mode, setMode] = useState(readMode);
+
+  const path = window.location.pathname.replace(/\/$/, "");
+  if (path.endsWith("/colaborador/completo")) {
+    return (
+      <>
+        <EmployeePortalPage />
+        <Toaster position="bottom-center" />
+      </>
+    );
+  }
+  if (path.endsWith("/colaborador")) {
+    return (
+      <>
+        <SimplePortalPage />
+        <Toaster position="bottom-center" />
+      </>
+    );
+  }
+
+  if (!session) {
+    return (
+      <>
+        <LoginPage onLogin={handleLogin} />
+        <Toaster position="top-center" />
+      </>
+    );
+  }
+
+  const canUseAdvanced = session.user.role === "RH" || session.user.role === "ADMIN";
+  if (mode === "simples" || !canUseAdvanced) {
+    return (
+      <>
+        <SimpleStaffApp
+          session={session}
+          onLogout={handleLogout}
+          onAdvanced={canUseAdvanced ? () => { saveMode("completo"); setMode("completo"); } : undefined}
+        />
+        <Toaster position="top-center" />
+      </>
+    );
+  }
+
+  return (
+    <AdvancedApp
+      session={session}
+      handleLogout={handleLogout}
+      onSimple={() => { saveMode("simples"); setMode("simples"); }}
+    />
+  );
+}
+
+function AdvancedApp({
+  session,
+  handleLogout,
+  onSimple
+}: {
+  session: NonNullable<ReturnType<typeof useSession>["session"]>;
+  handleLogout: () => void;
+  onSimple: () => void;
+}) {
   const { sidebarCollapsed, setCollapsed } = useSidebarCollapsed();
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [confirmClose, setConfirmClose] = useState<BillingPeriod | null>(null);
@@ -117,26 +200,6 @@ export default function App() {
     setQuantities({});
   };
 
-  const isEmployeePortal = window.location.pathname.endsWith("/colaborador") || window.location.pathname.endsWith("/colaborador/");
-
-  if (isEmployeePortal) {
-    return (
-      <>
-        <EmployeePortalPage />
-        <Toaster position="bottom-center" />
-      </>
-    );
-  }
-
-  if (!session) {
-    return (
-      <>
-        <LoginPage onLogin={handleLogin} />
-        <Toaster position="top-center" />
-      </>
-    );
-  }
-
   const canManage = session.user.role === "RH" || session.user.role === "ADMIN";
   const tabs = ([
     { id: "dashboard", label: "Dashboard", icon: <WalletCards size={18} /> },
@@ -184,6 +247,9 @@ export default function App() {
             <Button type="button" onClick={() => session && loadWorkspace(session)}>
               <Search size={17} />
               Atualizar
+            </Button>
+            <Button type="button" variant="outline" onClick={onSimple}>
+              Modo simples
             </Button>
           </Toolbar>
         </Topbar>

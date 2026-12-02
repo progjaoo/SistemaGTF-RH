@@ -34,3 +34,6 @@ async function icon(out, size, maskable = false) {
 await icon("pwa-192.png", 192);
 await icon("pwa-512.png", 512);
 await icon("maskable-512.png", 512, true);
+// iOS: atalho da tela inicial (180x180, fundo sólido, sem transparência).
+await icon("apple-touch-icon-180.png", 180, true);
+await icon("favicon-32.png", 32);

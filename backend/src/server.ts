@@ -17,6 +17,7 @@ import { employeesRouter } from "./routes/employees.js";
 import { mealPricesRouter } from "./routes/meal-prices.js";
 import { mealRecordsRouter } from "./routes/meal-records.js";
 import { reportsRouter } from "./routes/reports.js";
+import { simpleRouter } from "./routes/simple.js";
 import { usersRouter } from "./routes/users.js";
 import { initRealtime } from "./realtime.js";
 import { startLunchReminderScheduler } from "./services/push.js";
@@ -37,7 +38,7 @@ app.use(helmet({
     }
   }
 }));
-app.use(cors({ origin: config.corsOrigin }));
+app.use(cors({ origin: config.corsOrigin, exposedHeaders: ["Content-Disposition", "X-Snapshot-Hash"] }));
 app.use(express.json({ limit: "1mb" }));
 app.use(morgan("dev"));
 
@@ -66,6 +67,7 @@ app.use("/api/billing-periods", billingPeriodsRouter);
 app.use("/api/dashboard", dashboardRouter);
 app.use("/api/cron", cronRouter);
 app.use("/api/reports", reportsRouter);
+app.use("/api/simples", simpleRouter);
 
 function isPrismaRuntimeError(error: unknown) {
   if (!(error instanceof Error)) return false;

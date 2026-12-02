@@ -1,11 +1,20 @@
 /// <reference lib="webworker" />
-import { cleanupOutdatedCaches, precacheAndRoute } from "workbox-precaching";
-import { registerRoute } from "workbox-routing";
+import { clientsClaim } from "workbox-core";
+import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
+import { NavigationRoute, registerRoute } from "workbox-routing";
 
 declare const self: ServiceWorkerGlobalScope;
 
+// Atualização automática (plano 004, D5): a versão nova assume na hora.
+self.skipWaiting();
+clientsClaim();
+
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
+
+// Sem internet, qualquer tela do app abre a partir do index.html em cache
+// (o portal mostra o aviso "Sem internet"). A API nunca entra aqui.
+registerRoute(new NavigationRoute(createHandlerBoundToURL("index.html"), { denylist: [/\/api\//] }));
 
 // API nunca cacheada (regra que existia no generateSW; no modo
 // injectManifest ela precisa ser explícita): só documentos do portal.
@@ -22,7 +31,7 @@ self.addEventListener("push", (event) => {
       icon: "pwa-192.png",
       badge: "pwa-192.png",
       vibrate: [200, 100, 200],
-      tag: "lunch-reminder",
+      tag: data.tag ?? "lunch-reminder",
       renotify: true,
       data: { url: data.url ?? "/colaborador/" }
     } as NotificationOptions)

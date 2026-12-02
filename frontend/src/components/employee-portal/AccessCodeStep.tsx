@@ -17,7 +17,8 @@ export function AccessCodeStep({
   onBack: () => void;
 }) {
   const [code, setCode] = useState("");
-  const [remember, setRemember] = useState(false);
+  // Plano 004, D3: no app instalado, digitar o código todo dia leva ao abandono.
+  const [remember, setRemember] = useState(true);
 
   return (
     <section className="grid w-[min(520px,100%)] gap-[18px] rounded-lg border border-line bg-surface p-6 shadow-[0_18px_48px_rgb(32_38_44/0.08)]">
@@ -59,7 +60,7 @@ export function AccessCodeStep({
             onChange={(event) => setRemember(event.target.checked)}
             className="h-[18px] w-[18px] accent-teal-deep"
           />
-          Manter conectado neste aparelho
+          Manter conectado neste aparelho (30 dias)
         </label>
         <button
           type="button"

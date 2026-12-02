@@ -41,12 +41,12 @@ export function PushReminderToggle({ employeeId, portalToken }: { employeeId: st
 
   if (state === "unsupported") return null;
   if (state === "blocked") {
-    return <p className="text-[0.82rem] font-bold text-muted">Lembretes bloqueados no navegador — libere nas configurações do site para receber o aviso das 14:30.</p>;
+    return <p className="text-[0.82rem] font-bold text-muted">Lembretes bloqueados. Libere as notificações do app nas configurações do celular para receber o aviso das 14:30.</p>;
   }
   return (
     <button type="button" onClick={() => void (state === "on" ? disable() : enable())} disabled={state === "busy"}
       className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-bold text-teal-deep disabled:opacity-60">
-      {state === "on" ? <><BellOff size={16} /> Desativar lembrete 14:30</> : <><Bell size={16} /> {state === "busy" ? "Ativando..." : "Ativar lembrete 14:30"}</>}
+      {state === "on" ? <><BellOff size={16} /> Desligar lembrete das 14:30</> : <><Bell size={16} /> {state === "busy" ? "Ativando..." : "Me lembrar às 14:30 se eu não marcar"}</>}
     </button>
   );
 }

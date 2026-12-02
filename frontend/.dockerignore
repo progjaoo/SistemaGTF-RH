@@ -1,0 +1,9 @@
+node_modules
+dist
+dev-dist
+.env
+.env.*
+!.env.production.example
+npm-debug.log
+Dockerfile
+.dockerignore

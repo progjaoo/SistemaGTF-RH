@@ -12,6 +12,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "seed": "tsx prisma/seed.ts",
+    "seed:demo": "tsx prisma/seed-demo-simples.ts",
+    "seed:demo-mes": "tsx prisma/seed-demo-mes.ts",
     "seed:employees:gtf": "tsx prisma/seed-employees-grupo-gtf.ts",
     "sync:employees:gtf": "tsx prisma/sync-employees-gtf.ts",
     "clean:test-employees": "tsx prisma/clean-test-employees.ts"

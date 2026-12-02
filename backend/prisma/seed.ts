@@ -60,6 +60,24 @@ async function main() {
   });
 
   await prisma.user.upsert({
+    where: { email: "financeiro@grupogtf.com.br" },
+    update: { name: "Financeiro Grupo GTF", role: Role.FINANCEIRO, active: true },
+    create: {
+      name: "Financeiro Grupo GTF",
+      email: "financeiro@grupogtf.com.br",
+      passwordHash,
+      role: Role.FINANCEIRO
+    }
+  });
+
+  // Modo simples: valores por almoço (CLT/PJ). Cesta fica em branco até o RH informar.
+  await prisma.appSettings.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { id: 1, cltPrice: 8.5, pjPrice: 12.5, basketValue: null }
+  });
+
+  await prisma.user.upsert({
     where: { email: "admin@grupogtf.com.br" },
     // NUNCA redefine a senha no update: criada uma vez, só o dono troca.
     update: {
@@ -118,7 +136,7 @@ async function main() {
       entity: "Seed",
       action: "INITIAL_DATA",
       metadata: {
-        users: ["rh@grupogtf.com.br", "gestora@grupogtf.com.br", "ti@grupogtf.com.br", "admin@grupogtf.com.br"],
+        users: ["rh@grupogtf.com.br", "gestora@grupogtf.com.br", "financeiro@grupogtf.com.br", "ti@grupogtf.com.br", "admin@grupogtf.com.br"],
         password: "Conquistas@07 (admin usa senha própria definida no seed)"
       }
     }

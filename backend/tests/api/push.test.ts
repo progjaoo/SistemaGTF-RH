@@ -5,6 +5,7 @@ import { config } from "../../src/config.js";
 import { prisma } from "../../src/lib/prisma.js";
 import { app } from "../../src/server.js";
 import { sendLunchReminders } from "../../src/services/push.js";
+import { getSettings, monthOf, todayKey } from "../../src/services/simple-mode.js";
 import { cleanup, createEmployee, createUser } from "../helpers.js";
 
 const { sendNotificationMock } = vi.hoisted(() => ({ sendNotificationMock: vi.fn() }));
@@ -88,11 +89,45 @@ describe("push subscriptions", () => {
   });
 });
 
-describe("sendLunchReminders", () => {
-  it("pula sem período OPEN (sem envio, sem erro)", async () => {
+describe("sendLunchReminders (modo simples)", () => {
+  const today = todayKey();
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+
+  afterAll(async () => {
+    await prisma.mealRecord.deleteMany({ where: { employeeId: { in: ids.employeeIds } } });
+    await prisma.monthCycle.deleteMany({});
+  });
+
+  it("envia para quem trabalha hoje e ainda não marcou", async () => {
+    await prisma.employee.update({ where: { id: employeeId }, data: { scheduleType: "MON_SUN", workdays: null } });
     sendNotificationMock.mockClear();
-    const result = await sendLunchReminders("2019-05-05");
-    expect(result).toEqual({ sent: 0, skipped: true });
+    const result = await sendLunchReminders(today);
+    expect(result.sent).toBe(1);
+    const payload = JSON.parse(sendNotificationMock.mock.calls[0][1] as string);
+    expect(payload.tag).toBe(`almoco-${today}`);
+  });
+
+  it("não envia em dia de folga", async () => {
+    await prisma.employee.update({ where: { id: employeeId }, data: { workdays: String((weekday + 1) % 7) } });
+    sendNotificationMock.mockClear();
+    expect((await sendLunchReminders(today)).sent).toBe(0);
+    await prisma.employee.update({ where: { id: employeeId }, data: { workdays: null } });
+  });
+
+  it("não envia para quem já marcou", async () => {
+    const mark = await request(app).post("/api/simples/me/mark").set("Authorization", `Bearer ${portalToken}`)
+      .send({ date: today, status: "NAO_PEGUEI" });
+    expect(mark.status).toBe(200);
+    sendNotificationMock.mockClear();
+    expect((await sendLunchReminders(today)).sent).toBe(0);
     expect(sendNotificationMock).not.toHaveBeenCalled();
+  });
+
+  it("pula quando o mês não está aberto", async () => {
+    const { cycleStartDay } = await getSettings();
+    await prisma.monthCycle.update({ where: { month: monthOf(today, cycleStartDay) }, data: { status: "REVIEW" } });
+    const result = await sendLunchReminders(today);
+    expect(result).toMatchObject({ sent: 0, skipped: true, reason: "month-locked" });
+    await prisma.monthCycle.update({ where: { month: monthOf(today, cycleStartDay) }, data: { status: "OPEN" } });
   });
 });
